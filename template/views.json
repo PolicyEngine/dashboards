@@ -1,1 +1,8 @@
-{ "base": "__ZONE__/", "views": ["", "method/"] }
+{
+  "base": "__ZONE__/",
+  "views": ["", "method/"],
+  "shows": {
+    "": "Replace this text with the dashboard",
+    "method/": "Replace this text with how the results were made"
+  }
+}

@@ -31,7 +31,7 @@ if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) stop(`"${name}" isn't a dashboard's 
 if (apiUrl !== null && !/^https:\/\/policyengine[a-z0-9-]*\.modal\.run$/.test(apiUrl ?? "")) stop("--api-url must be the address of a PolicyEngine Modal gateway, without a path");
 const folder = `apps/${name}`;
 if (!fs.existsSync(path.join(root, folder, "views.json"))) stop(`there is no dashboard ${folder}`);
-const { base, views, publishedFrom } = JSON.parse(fs.readFileSync(path.join(root, folder, "views.json"), "utf8"));
+const { base, views, fixtures = [], publishedFrom } = JSON.parse(fs.readFileSync(path.join(root, folder, "views.json"), "utf8"));
 const settings = JSON.parse(fs.readFileSync(path.join(root, folder, "vercel.json"), "utf8"));
 if (publishedFrom) stop(`${folder} is a copy. Its page is published from ${publishedFrom}`);
 
@@ -39,7 +39,7 @@ if (publishedFrom) stop(`${folder} is a copy. Its page is published from ${publi
 git("fetch", "-q", "origin");
 if (git("rev-parse", "HEAD") !== git("rev-parse", "origin/main")) stop("this isn't the newest main. Merge the pull request first, then: git switch main && git pull");
 if (git("status", "--porcelain", "--", folder)) stop(`${folder} has changes that aren't committed`);
-const commit = git("log", "-1", "--first-parent", "--format=%H", "--", folder);
+const commit = git("rev-parse", "HEAD"); // the whole repository counts: libraries and shared packages are part of the page
 
 let project = vercel(`/v9/projects/${name}`);
 if (project) {
@@ -53,13 +53,15 @@ if (project) {
 }
 
 // The address of the gateway is built into the page, so a new one needs a new deployment
-if (apiUrl) {
+const known = project && apiUrl ? vercel(`/v9/projects/${name}/env?decrypt=true`)?.envs?.find((e) => e.key === "NEXT_PUBLIC_API_URL" && e.target.includes("production"))?.value : null;
+const newApi = Boolean(apiUrl) && known !== apiUrl;
+if (newApi) {
   if (dryRun) console.log(`Would set NEXT_PUBLIC_API_URL to ${apiUrl}`);
   else vercel(`/v10/projects/${name}/env?upsert=true`, { key: "NEXT_PUBLIC_API_URL", value: apiUrl, type: "plain", target: ["production", "preview"] });
 }
 
 const find = () => vercel(`/v7/deployments?projectId=${project.id}&sha=${commit}&target=production&limit=1`)?.deployments?.[0];
-let deployment = project && !apiUrl ? find() : undefined;
+let deployment = project && !newApi ? find() : undefined;
 if (!deployment || ["ERROR", "CANCELED"].includes(deployment.state ?? deployment.readyState)) {
   const wanted = { name, project: name, target: "production", gitSource: { type: "github", org: ORG, repo: REPO, ref: "main", sha: commit } };
   if (dryRun) { console.log("Would start the deployment:", JSON.stringify(wanted)); process.exit(0); }
@@ -75,10 +77,16 @@ for (let i = 0; i < 75; i++) {
 }
 if (state !== "READY") stop(`the deployment is ${state ?? "missing"} after 10 minutes at most. See https://vercel.com/${TEAM}/${name}`);
 
-const live = vercel(`/v9/projects/${name}`)?.targets?.production;
-const host = live?.alias?.filter((a) => a.endsWith(".vercel.app")).sort((a, b) => a.length - b.length)[0];
+let live;
+for (let i = 0; i < 15; i++) {
+  live = vercel(`/v9/projects/${name}`)?.targets?.production;
+  if (live?.id === id) break;
+  await wait(4);
+}
+if (live?.id !== id) stop(`${id} is ready, but ${live?.id ?? "nothing"} is live (commit ${live?.meta?.githubCommitSha?.slice(0, 8) ?? "unknown"}). Somebody may have gone back to an older version, or a newer merge was faster: then run this again on the newest main`);
+const hosts = (live.alias ?? []).filter((a) => a.endsWith(".vercel.app")).sort((a, b) => a.length - b.length);
+const host = hosts.find((a) => !a.endsWith(`-${TEAM}.vercel.app`));
 if (!host) stop("the project has no public address");
-if (live.id !== id) console.log(`Note: a newer deployment is live (${live.id}).`);
 
 // Every view and every file that it loads must answer
 const problems = [];
@@ -94,17 +102,18 @@ for (const file of files) { const r = await fetch(`https://${host}${file}`); if 
 if (problems.length) stop(`the page isn't complete:\n${problems.join("\n")}`);
 
 const zone = base.replace(/\/$/, "");
+const entry = (source, destination) => `  {\n    source: "${source}",\n    destination:\n      "${destination}",\n  },`;
+// The website takes the slash off an address, and this page's host puts it back. Without its own line, a subpage would go round in circles.
+const pages = views.filter((v) => v && !v.startsWith("?")).map((v) => v.split("?")[0].replace(/\/$/, ""));
 console.log(`
-LIVE: https://${host}${base} (${views.length} views and ${files.size} files answer)
+LIVE: https://${host}${base}
+${views.length} views and ${files.size} files answer. This doesn't show that the results are right: open the page and look.
+${fixtures.length ? `The page asks another host for results. If that is PolicyEngine's dashboard API, it refuses this address until policyengine.org${zone} is live.\n` : ""}
+For policyengine.org${zone}, website/src/data/appZoneRoutes.ts in PolicyEngine/policyengine-app-v2 needs these lines, unless it has them:
 
-For policyengine.org${zone}, website/src/data/appZoneRoutes.ts in PolicyEngine/policyengine-app-v2 needs, unless it has them:
-appZoneRoutes:
-  {
-    source: "${zone}",
-    destination: "https://${host}${base}",
-  },
-appZoneAssetRoutes:
-  {
-    source: "/_zones/${name}/:path*",
-    destination: "https://${host}/_zones/${name}/:path*",
-  },`);
+In appZoneRoutes:
+${entry(zone, `https://${host}${base}`)}
+In appZoneAssetRoutes:
+${entry(`/_zones/${name}/:path*`, `https://${host}/_zones/${name}/:path*`)}${pages.length ? `
+In appZoneRewrites, before "...appZoneRoutes.flatMap":
+${[...new Set(pages)].map((p) => entry(`${zone}/${p}`, `https://${host}${zone}/${p}/`)).join("\n")}` : ""}`);

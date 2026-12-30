@@ -20,7 +20,10 @@ const libraries = { ...app.dependencies, ...app.devDependencies };
 const usesKit = "@policyengine/ui-kit" in libraries;
 for (const [library, version] of Object.entries(libraries)) {
   const list = { "catalog:": catalog, "catalog:kit": catalogs.kit }[version];
-  if (version === "workspace:*") continue;
+  if (version === "workspace:*") {
+    if (!fs.existsSync(path.join(root, "packages", library.replace("@policyengine/", ""), "package.json"))) problems.push(`package.json: there is no shared package ${library}`);
+    continue;
+  }
   if (!list) problems.push(`package.json: ${library} has "${version}". Write "catalog:" or "catalog:kit"`);
   else if (!(library in list)) problems.push(`package.json: ${library} is not in the list that "${version}" names`);
   else if (usesKit && version === "catalog:" && library in catalogs.kit) problems.push(`package.json: ${library} must be "catalog:kit" in a dashboard that uses the design kit`);
@@ -28,13 +31,19 @@ for (const [library, version] of Object.entries(libraries)) {
 for (const script of ["build", "start", ...(usesKit ? ["test"] : [])]) if (!app.scripts?.[script]) problems.push(`package.json: no "${script}" script`);
 if (usesKit && app.name !== name) problems.push(`package.json: the name is "${app.name}", not "${name}"`);
 
-const { base = "", views, fixtures = {}, publishedFrom } = read(path.join(dir, "views.json"));
-if (typeof base !== "string" || !/^\/[a-z]{2}\/[a-z0-9-]+\/?$/.test(base)) problems.push(`views.json: "base" must be the address on policyengine.org, like "/us/${name}/"`);
+const { base = "", views, fixtures = [], shows = {}, publishedFrom } = read(path.join(dir, "views.json"));
+if (typeof base !== "string" || !/^\/([a-z]{2}\/)?[a-z0-9]+(-[a-z0-9]+)*\/?$/.test(base)) problems.push(`views.json: "base" must be the address on policyengine.org, like "/us/${name}/"`);
 if (!Array.isArray(views) || !views.length || views.some((v) => typeof v !== "string") || new Set(views).size !== views.length) problems.push('views.json: "views" must be a list with every view once, for example ["", "method/"]');
-for (const file of Object.values(fixtures)) if (!fs.existsSync(path.join(dir, String(file)))) problems.push(`views.json: the fixture ${file} doesn't exist`);
+if (!Array.isArray(fixtures)) problems.push('views.json: "fixtures" must be a list');
+else for (const f of fixtures) if (typeof f?.url !== "string" || !f.url || !fs.existsSync(path.join(dir, String(f.file)))) problems.push(`views.json: a fixture needs "url" and an existing "file": ${JSON.stringify(f)}`);
+if (usesKit && Array.isArray(views)) {
+  for (const view of views) if (typeof shows[view] !== "string" || shows[view].length < 4) problems.push(`views.json: "shows" needs a text for the view "${view}" that is there only once its results are`);
+  if (new Set(Object.values(shows)).size !== Object.values(shows).length) problems.push('views.json: two views have the same text in "shows", so a page stuck on one of them would pass');
+}
 if (publishedFrom !== undefined && !/^PolicyEngine\/[\w.-]+$/.test(publishedFrom)) problems.push('views.json: "publishedFrom" must name a repository, like "PolicyEngine/bus-fare-cap"');
 
 const vercel = read(path.join(dir, "vercel.json"));
+if (usesKit && vercel.framework !== null) problems.push('vercel.json: "framework" must be null, because the page is built as plain files');
 if (vercel.framework === null) {
   // Plain files. Vercel finds a page only through these three rewrites; ":path*" would miss addresses that end in a slash.
   const page = String(base).replace(/\/$/, "");

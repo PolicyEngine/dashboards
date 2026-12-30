@@ -12,13 +12,15 @@ const isNew = process.argv[2] === "none";
 const [oldApp, newApp, out] = process.argv.slice(2).map((p) => path.resolve(p));
 const settings = (app) => JSON.parse(fs.readFileSync(path.join(app, "views.json"), "utf8"));
 const { base, views: newViews } = settings(newApp);
-// Answers to a page's requests to other hosts: "fixtures": { "<part of the address>": "<file in the dashboard's folder>" }
-const fixturesOf = (app) => Object.entries(settings(app).fixtures ?? {}).map(([part, file]) => [part, fs.readFileSync(path.join(app, file), "utf8")]);
+// Answers to a page's requests to other hosts: "fixtures": [{ "method": "POST", "url": "/api/economy/compare", "status": 201, "file": "fixtures/start.json" }]
+const fixturesOf = (app) => (settings(app).fixtures ?? []).map((f) => ({ method: "GET", status: 200, ...f, body: fs.readFileSync(path.join(app, f.file), "utf8") }));
+// What a view must show before it counts as loaded: "shows": { "?tab=states": "Change in poverty by state" }
+const shows = settings(newApp).shows ?? {};
 const labelled = process.env.VISIBLE_CHANGE === "true";
-// A view that the change takes off the list is still opened, so that it can't go missing unseen. With the label it may go.
+// A view may leave the list only with the label. Without it the check fails, because later changes to that view would go unseen.
 const gone = isNew ? [] : settings(oldApp).views.filter((v) => !newViews.includes(v));
 const views = [...new Set([...(labelled ? [] : gone), ...newViews])];
-if (labelled && gone.length) console.log(`Views taken off the list: ${gone.join(", ")}`);
+if (gone.length) console.log(`Views taken off the list in views.json: ${gone.join(", ")}`);
 if (!views.length) throw new Error("views.json names no views");
 const WIDTHS = [1280, 390];
 const FEWEST = 200; // characters; a page with less has probably failed to load
@@ -61,15 +63,20 @@ const open = async (side, view, width) => {
   // gets them from its fixtures. Without one it would show an error message, so that is a fault too.
   await page.route((u) => u.hostname !== "localhost" && !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname), (r) => {
     const url = r.request().url();
-    const answer = side.fixtures.find(([part]) => url.includes(part));
-    if (answer) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: answer[1] });
-    if (["fetch", "xhr"].includes(r.request().resourceType()) && !/(^|\.)(google-analytics|googletagmanager|analytics\.google|vercel-insights|vercel-scripts)\.com$/.test(new URL(url).hostname)) errors.push(`no fixture for ${url.split("?")[0]}`);
+    const answer = side.fixtures.find((f) => f.method === r.request().method() && url.includes(f.url));
+    if (answer) return r.fulfill({ status: answer.status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: answer.body });
+    if (["fetch", "xhr"].includes(r.request().resourceType()) && !/(^|\.)(google-analytics|googletagmanager|analytics\.google|vercel-insights|vercel-scripts)\.com$/.test(new URL(url).hostname)) errors.push(`no fixture for ${r.request().method()} ${url.split("?")[0]}`);
     return r.abort();
   });
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
   page.on("response", (r) => r.url().includes("localhost") && r.status() >= 400 && errors.push(`${r.status()} ${new URL(r.url()).pathname}`));
   await page.goto(`http://localhost:${side.port}${base}${view}`, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready.then(() => 1));
+  const wanted = side.name === "new" ? shows[view] : undefined;
+  if (wanted) {
+    const there = (text) => `${document.body.innerText}\n${[...document.querySelectorAll("svg text")].map((e) => e.textContent).join("\n")}`.includes(text);
+    await page.waitForFunction(there, wanted, { timeout: 20000 }).catch(() => errors.push(`doesn't show "${wanted}"`));
+  }
   await page.waitForTimeout(2500); // the charts draw themselves in
   const seen = await page.evaluate(read);
   const picture = await page.screenshot({ fullPage: true, animations: "disabled" });
@@ -121,8 +128,9 @@ const title = `### ${path.basename(newApp)}: ${bad.length ? `${bad.length} of ${
 fs.writeFileSync(path.join(out, "result.json"), JSON.stringify(rows, null, 1));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${title}\n\n${table}\n`);
 console.log(`${title}\n${table}`);
+if (gone.length && !labelled) console.log("That needs the label 'visible change'.");
 const faulty = bad.filter((r) => r.faults.length).length;
 const allowed = labelled && !faulty;
 if (bad.length && allowed) console.log("The pull request is labelled as a visible change, so differences don't fail.");
 if (faulty) console.log("Errors and almost empty pages always fail, whatever the label.");
-process.exitCode = bad.length && !allowed ? 1 : 0;
+process.exitCode = (bad.length || gone.length) && !allowed ? 1 : 0;

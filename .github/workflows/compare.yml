@@ -30,11 +30,11 @@ jobs:
           gone="$(git ls-tree --name-only "$BASE" apps/ | while read -r app; do [ -d "$app" ] || echo "$app"; done)"
           if [ -n "$gone" ]; then
             echo "Removed or renamed: $gone"
-            [ "$VISIBLE_CHANGE" = true ] || { echo "::error::A dashboard is removed or renamed. If that is meant, give the pull request the label 'visible change'."; exit 1; }
+            [ "$REMOVAL" = true ] || { echo "::error::A dashboard is removed or renamed. If that is meant, give the pull request the label 'remove dashboard'."; exit 1; }
           fi
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          VISIBLE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'visible change') }}
+          REMOVAL: ${{ contains(github.event.pull_request.labels.*.name, 'remove dashboard') }}
 
   compare:
     name: ${{ matrix.app }}
@@ -63,6 +63,7 @@ jobs:
           git clone --depth 1 "https://github.com/$own.git" own
           mkdir -p old/apps
           mv own/dashboard "old/apps/$APP"
+          cp "new/apps/$APP/views.json" "old/apps/$APP/"  # the original doesn't have this file
         env:
           APP: ${{ matrix.app }}
       - uses: oven-sh/setup-bun@v2
@@ -81,8 +82,7 @@ jobs:
       - name: Does the label for a visible change apply to this dashboard?
         id: label
         run: |
-          # Only where the pull request touches the dashboard itself, a shared package or a library's version
-          if [ "$LABEL" = true ] && ! { diff -rq "old/apps/$APP" "new/apps/$APP" && diff -rq old/packages new/packages && cmp old/package.json new/package.json; } > /dev/null 2>&1; then echo "applies=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$LABEL" = true ] && [ -d "old/apps/$APP" ]; then echo "applies=$(node new/scripts/label-applies.mjs old new "$APP")" >> "$GITHUB_OUTPUT"; fi
         env:
           APP: ${{ matrix.app }}
           LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'visible change') }}
@@ -126,12 +126,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-      - run: bun scripts/new-dashboard.mjs example-dashboard us "Example dashboard"
-      - run: scripts/build.sh . example-dashboard
-      - run: cd apps/example-dashboard && bun run test
+      - run: bun scripts/new-dashboard.mjs template-test-page us "Test page"
+      - run: scripts/build.sh . template-test-page
+      - run: cd apps/template-test-page && bun run test
       - name: Open its pages
         run: |
           cd scripts
           bun install
           bunx playwright install --with-deps chromium-headless-shell > /dev/null
-          node compare.mjs none ../apps/example-dashboard ../result
+          node compare.mjs none ../apps/template-test-page ../result

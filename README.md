@@ -28,7 +28,8 @@ The script copies `template/` to `apps/ctc-restoration` and updates `bun.lock`. 
 
 - `base`: the page's address on policyengine.org.
 - `views`: every page and tab, for example `["", "method/", "?tab=states"]`.
-- `fixtures`, for a page that asks another host for results: `{ "/api/economy/compare": "fixtures/compare.json" }`. The check answers from these files and never calls the real host.
+- `shows`: for each view a text that is there only once its results are, such as a chart's title or a figure. The check waits for it, so an error message or the wrong tab fails.
+- `fixtures`, for a page that asks another host for results: `[{ "method": "POST", "url": "/api/economy/compare", "status": 201, "file": "fixtures/start.json" }]`. The check answers from these files and never calls the real host. `method` is GET and `status` 200 unless you say otherwise.
 - `publishedFrom`: only in the older copies, the repository that still publishes the page.
 
 After the merge, `node scripts/publish.mjs ctc-restoration` on `main` makes its Vercel project and checks that every page answers. From then on, Vercel publishes each merge that touches the dashboard. `--dry-run` shows what it would do.
@@ -41,11 +42,11 @@ For every dashboard, the check **Compare** builds the page before and after the 
 
 A new dashboard has nothing to compare with. The check then makes sure that every view opens without errors and isn't almost empty. A dashboard's own tests run too, if it has a `test` script.
 
-If a pull request is meant to change how a page looks or reads, give it the label `visible change`. For the dashboards that it touches, the check then lists the differences without failing. Errors and almost empty pages always fail. Removing or renaming a dashboard or one of its views needs the label too.
+If a pull request is meant to change how a page looks or reads, give it the label `visible change`. For the dashboards that it touches, the check then lists the differences without failing. Errors and almost empty pages always fail. Taking a view off the list needs the label too. Removing or renaming a whole dashboard needs the label `remove dashboard`.
 
 ## Library versions
 
-The root `package.json` holds one version of each library, and `bun.lock` fixes the exact versions for all dashboards. To update a library, change it there, run `bun install`, and open one pull request. Tailwind and Recharts are in both lists, because the older dashboards still use Tailwind 3.
+The root `package.json` lists the version of each library, and `bun.lock` fixes the exact versions for all dashboards. To update a library, change it there, run `bun install`, and open one pull request. Tailwind and Recharts are in both lists, because the older dashboards still use Tailwind 3.
 
 There are two lists. `catalog` has what every dashboard uses, and the Tailwind 3 and design system versions of the older ones. `catalogs.kit` has what a new dashboard adds: the design kit (`@policyengine/ui-kit`), Tailwind 4 and the test tools. In a dashboard's `package.json`, write `catalog:` for the first and `catalog:kit` for the second.
 
