@@ -18,11 +18,15 @@ For every dashboard, the check **Compare** builds the page before and after the 
 
 If a pull request is meant to change how a page looks or reads, give it the label `visible change`. The check then lists the differences without failing.
 
+## Library versions
+
+The root `package.json` holds one version of each library in `catalog`, and `bun.lock` fixes the exact versions for all dashboards. To update a library, change it there, run `bun install`, and open one pull request.
+
 ## Working on a dashboard
 
 ```bash
-cd apps/bus-fare-cap
 bun install
+cd apps/bus-fare-cap
 bun run dev
 ```
 
