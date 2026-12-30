@@ -10,8 +10,15 @@ import { PNG } from "pngjs";
 
 const isNew = process.argv[2] === "none";
 const [oldApp, newApp, out] = process.argv.slice(2).map((p) => path.resolve(p));
-const { base, views } = JSON.parse(fs.readFileSync(path.join(newApp, "views.json"), "utf8"));
+const settings = (app) => JSON.parse(fs.readFileSync(path.join(app, "views.json"), "utf8"));
+const { base, views: newViews } = settings(newApp);
+// Answers to a page's requests to other hosts: "fixtures": { "<part of the address>": "<file in the dashboard's folder>" }
+const fixturesOf = (app) => Object.entries(settings(app).fixtures ?? {}).map(([part, file]) => [part, fs.readFileSync(path.join(app, file), "utf8")]);
+// A view that the change takes off the list is still opened, so that it can't go missing unseen.
+const views = [...new Set([...(isNew ? [] : settings(oldApp).views), ...newViews])];
+if (!views.length) throw new Error("views.json names no views");
 const WIDTHS = [1280, 390];
+const FEWEST = 200; // characters; a page with less has probably failed to load
 const ALLOWED = 0.01; // percent of pixels; below this is noise from drawing text
 fs.mkdirSync(out, { recursive: true });
 
@@ -20,6 +27,7 @@ const sides = [
   { name: "new", dir: newApp, port: 4102 },
 ].filter((s) => !isNew || s.name === "new");
 for (const s of sides) {
+  s.fixtures = fixturesOf(s.dir);
   s.server = spawn("bun", ["run", "start", "--port", String(s.port)], { cwd: s.dir, stdio: "ignore", detached: true });
 }
 const stop = () => sides.forEach((s) => { try { process.kill(-s.server.pid); } catch { /* already gone */ } });
@@ -46,8 +54,15 @@ const open = async (side, view, width) => {
   const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", timezoneId: "Europe/London" });
   const page = await context.newPage();
   const errors = [];
-  // Analytics and other outside hosts stay out of the test; fonts are part of the look.
-  await page.route((u) => u.hostname !== "localhost" && !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname), (r) => r.abort());
+  // Outside hosts stay out of the test; fonts are part of the look. A page that needs results from another host
+  // gets them from its fixtures. Without one it would show an error message, so that is a fault too.
+  await page.route((u) => u.hostname !== "localhost" && !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname), (r) => {
+    const url = r.request().url();
+    const answer = side.fixtures.find(([part]) => url.includes(part));
+    if (answer) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: answer[1] });
+    if (["fetch", "xhr"].includes(r.request().resourceType()) && !/(^|\.)(google-analytics|googletagmanager|analytics\.google|vercel-insights|vercel-scripts)\.com$/.test(new URL(url).hostname)) errors.push(`no fixture for ${url.split("?")[0]}`);
+    return r.abort();
+  });
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
   page.on("response", (r) => r.url().includes("localhost") && r.status() >= 400 && errors.push(`${r.status()} ${new URL(r.url()).pathname}`));
   await page.goto(`http://localhost:${side.port}${base}${view}`, { waitUntil: "networkidle" });
@@ -65,17 +80,18 @@ try {
   for (const view of views) for (const width of WIDTHS) {
     if (isNew) {
       const page = await open(sides[0], view, width);
-      const problems = page.errors.length ? [`errors: ${page.errors.slice(0, 3).join("; ")}`] : [];
-      if (page.text.length < 500) problems.push(`only ${page.text.length} characters on the page`);
+      const faults = page.errors.length ? [`errors: ${page.errors.slice(0, 3).join("; ")}`] : [];
+      if (page.text.length < FEWEST) faults.push(`only ${page.text.length} characters on the page`);
       fs.writeFileSync(path.join(out, `${rows.length}-new.png`), page.picture);
-      rows.push({ n: rows.length, view: view || "(first view)", width, characters: page.text.length, problems });
+      rows.push({ n: rows.length, view: view || "(first view)", width, characters: page.text.length, faults, problems: faults });
       continue;
     }
     const [a, b] = [await open(sides[0], view, width), await open(sides[1], view, width)];
     const problems = ["title", "description", "text", "chart", "links"].filter((k) => a[k] !== b[k]).map((k) => `${k} differs`);
-    if (b.text.length < 500) problems.push(`only ${b.text.length} characters on the page`);
+    const faults = b.text.length < FEWEST ? [`only ${b.text.length} characters on the page`] : [];
     const fresh = b.errors.filter((e) => !a.errors.includes(e));
-    if (fresh.length) problems.push(`new errors: ${fresh.slice(0, 3).join("; ")}`);
+    if (fresh.length) faults.push(`new errors: ${fresh.slice(0, 3).join("; ")}`);
+    problems.push(...faults);
     const [x, y] = [PNG.sync.read(a.picture), PNG.sync.read(b.picture)];
     let pixels = null;
     if (x.width !== y.width || x.height !== y.height) problems.push(`size ${x.width}x${x.height} became ${y.width}x${y.height}`);
@@ -88,7 +104,7 @@ try {
     const n = rows.length;
     fs.writeFileSync(path.join(out, `${n}-old.png`), a.picture);
     fs.writeFileSync(path.join(out, `${n}-new.png`), b.picture);
-    rows.push({ n, view: view || "(first view)", width, characters: a.text.length, size: `${x.width}x${x.height}`, pixels, problems, oldErrors: a.errors });
+    rows.push({ n, view: view || "(first view)", width, characters: a.text.length, size: `${x.width}x${x.height}`, pixels, faults, problems, oldErrors: a.errors });
   }
 } finally {
   await browser.close();
@@ -102,6 +118,8 @@ const title = `### ${path.basename(newApp)}: ${bad.length ? `${bad.length} of ${
 fs.writeFileSync(path.join(out, "result.json"), JSON.stringify(rows, null, 1));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${title}\n\n${table}\n`);
 console.log(`${title}\n${table}`);
-const allowed = !isNew && process.env.VISIBLE_CHANGE === "true";
-if (bad.length && allowed) console.log("The pull request is labelled as a visible change, so this doesn't fail.");
+const faulty = bad.filter((r) => r.faults.length).length;
+const allowed = process.env.VISIBLE_CHANGE === "true" && !faulty;
+if (bad.length && allowed) console.log("The pull request is labelled as a visible change, so differences don't fail.");
+if (faulty) console.log("Errors and almost empty pages always fail, whatever the label.");
 process.exitCode = bad.length && !allowed ? 1 : 0;

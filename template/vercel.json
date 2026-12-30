@@ -1,0 +1,12 @@
+{
+  "framework": null,
+  "installCommand": "bun install --frozen-lockfile",
+  "buildCommand": "bun run build",
+  "outputDirectory": "out",
+  "trailingSlash": true,
+  "rewrites": [
+    { "source": "/_zones/__NAME__/_next/:path*", "destination": "/_next/:path*" },
+    { "source": "__ZONE__", "destination": "/" },
+    { "source": "__ZONE__/:path(.*)", "destination": "/:path" }
+  ]
+}

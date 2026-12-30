@@ -7,9 +7,10 @@ const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || 3000;
 const { rewrites = [], outputDirectory = "out" } = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
 const root = path.resolve(outputDirectory);
 
-// Reads the two forms the dashboards use: /a/:path* and /a/:path(.*)
+// policyengine.org passes on only the addresses that a rewrite names, so anything else is "not found" here too.
+// The two forms: /a/:path* for files, which doesn't match a trailing slash, and /a/:path(.*) for pages.
 const rules = rewrites.map(({ source, destination }) => ({
-  from: new RegExp(`^${source.replace(/\/:path\*$/, "(?:/(.*))?").replace(/:path\(\.\*\)$/, "(.*)")}$`),
+  from: new RegExp(`^${source.replace(/\/:path\*$/, "(?:/(.*[^/]))?").replace(/:path\(\.\*\)$/, "(.*)")}$`),
   to: destination,
 }));
 
@@ -23,8 +24,8 @@ Bun.serve({
   port,
   fetch(request) {
     const { pathname } = new URL(request.url);
-    let file = find(pathname);
-    for (const { from, to } of file ? [] : rules) {
+    let file = null;
+    for (const { from, to } of rules) {
       const match = pathname.match(from);
       if (!match) continue;
       file = find(to.replace(/:path\*?/, match[1] ?? ""));

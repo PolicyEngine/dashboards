@@ -1,4 +1,5 @@
 {
+  "publishedFrom": "PolicyEngine/bus-fare-cap",
   "base": "/uk/bus-fare-cap",
   "views": ["", "?tab=baseline", "?tab=methodology"]
 }

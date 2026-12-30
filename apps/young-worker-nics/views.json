@@ -1,4 +1,5 @@
 {
+  "publishedFrom": "PolicyEngine/young-worker-nics",
   "base": "/uk/young-worker-nics",
   "views": ["", "?tab=baseline", "?tab=methodology"]
 }
