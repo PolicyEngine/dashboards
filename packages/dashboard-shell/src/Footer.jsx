@@ -49,7 +49,6 @@ export default function Footer({ acknowledgement, yearClassName }) {
             </a>
           ))}
         </nav>
-        {acknowledgement}
         <p className={`m-0 text-[13px] ${yearClassName}`}>
           &copy; {new Date().getFullYear()} PolicyEngine
         </p>
