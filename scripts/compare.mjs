@@ -1,5 +1,6 @@
 // Compares two builds of one dashboard: text, links, titles, errors and pictures of every view, at two widths.
 // Usage: node compare.mjs <old app folder> <new app folder> <result folder>
+// A new dashboard has no old version: give "none", and it only checks that every view opens without errors.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,6 +8,7 @@ import pixelmatch from "pixelmatch";
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 
+const isNew = process.argv[2] === "none";
 const [oldApp, newApp, out] = process.argv.slice(2).map((p) => path.resolve(p));
 const { base, views } = JSON.parse(fs.readFileSync(path.join(newApp, "views.json"), "utf8"));
 const WIDTHS = [1280, 390];
@@ -16,7 +18,7 @@ fs.mkdirSync(out, { recursive: true });
 const sides = [
   { name: "old", dir: oldApp, port: 4101 },
   { name: "new", dir: newApp, port: 4102 },
-];
+].filter((s) => !isNew || s.name === "new");
 for (const s of sides) {
   s.server = spawn("bun", ["run", "start", "--port", String(s.port)], { cwd: s.dir, stdio: "ignore", detached: true });
 }
@@ -61,6 +63,14 @@ const rows = [];
 try {
   await Promise.all(sides.map((s) => ready(`http://localhost:${s.port}${base}`)));
   for (const view of views) for (const width of WIDTHS) {
+    if (isNew) {
+      const page = await open(sides[0], view, width);
+      const problems = page.errors.length ? [`errors: ${page.errors.slice(0, 3).join("; ")}`] : [];
+      if (page.text.length < 500) problems.push(`only ${page.text.length} characters on the page`);
+      fs.writeFileSync(path.join(out, `${rows.length}-new.png`), page.picture);
+      rows.push({ n: rows.length, view: view || "(first view)", width, characters: page.text.length, problems });
+      continue;
+    }
     const [a, b] = [await open(sides[0], view, width), await open(sides[1], view, width)];
     const problems = ["title", "description", "text", "chart", "links"].filter((k) => a[k] !== b[k]).map((k) => `${k} differs`);
     if (b.text.length < 500) problems.push(`only ${b.text.length} characters on the page`);
@@ -86,10 +96,12 @@ try {
 }
 
 const bad = rows.filter((r) => r.problems.length);
-const table = ["| View | Width | Characters | Result |", "|---|---|---|---|", ...rows.map((r) => `| ${r.view} | ${r.width} | ${r.characters} | ${r.problems.join("; ").replaceAll("|", "\\|") || "same"} |`)].join("\n");
-const title = `### ${path.basename(newApp)}: ${bad.length ? `${bad.length} of ${rows.length} views differ` : `all ${rows.length} views are the same`}`;
+const table = ["| View | Width | Characters | Result |", "|---|---|---|---|", ...rows.map((r) => `| ${r.view} | ${r.width} | ${r.characters} | ${r.problems.join("; ").replaceAll("|", "\\|") || (isNew ? "opens" : "same")} |`)].join("\n");
+const [wrong, right] = isNew ? ["views have problems", "views of this new dashboard open"] : ["views differ", "views are the same"];
+const title = `### ${path.basename(newApp)}: ${bad.length ? `${bad.length} of ${rows.length} ${wrong}` : `all ${rows.length} ${right}`}`;
 fs.writeFileSync(path.join(out, "result.json"), JSON.stringify(rows, null, 1));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${title}\n\n${table}\n`);
 console.log(`${title}\n${table}`);
-if (bad.length && process.env.VISIBLE_CHANGE === "true") console.log("The pull request is labelled as a visible change, so this doesn't fail.");
-process.exitCode = bad.length && process.env.VISIBLE_CHANGE !== "true" ? 1 : 0;
+const allowed = !isNew && process.env.VISIBLE_CHANGE === "true";
+if (bad.length && allowed) console.log("The pull request is labelled as a visible change, so this doesn't fail.");
+process.exitCode = bad.length && !allowed ? 1 : 0;

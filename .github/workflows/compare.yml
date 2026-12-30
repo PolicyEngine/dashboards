@@ -62,15 +62,20 @@ jobs:
         run: new/scripts/build.sh new "$APP"
         env:
           APP: ${{ matrix.app }}
-      - name: Compare the pages
-        if: steps.old.outputs.new != 'true'
+      - name: Run the dashboard's own tests
+        run: cd "new/apps/$APP" && bun run --if-present test
+        env:
+          APP: ${{ matrix.app }}
+      - name: Compare the pages, or open them if the dashboard is new
         run: |
           cd new/scripts
           bun install
           bunx playwright install --with-deps chromium-headless-shell > /dev/null
-          node compare.mjs "../../old/apps/$APP" "../apps/$APP" ../../result
+          if [ "$NEW" = "true" ]; then old=none; else old="../../old/apps/$APP"; fi
+          node compare.mjs "$old" "../apps/$APP" ../../result
         env:
           APP: ${{ matrix.app }}
+          NEW: ${{ steps.old.outputs.new }}
           VISIBLE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'visible change') }}
       - uses: actions/upload-artifact@v6
         if: always()
