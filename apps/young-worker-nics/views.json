@@ -1,0 +1,4 @@
+{
+  "base": "/uk/young-worker-nics",
+  "views": ["", "?tab=baseline", "?tab=methodology"]
+}

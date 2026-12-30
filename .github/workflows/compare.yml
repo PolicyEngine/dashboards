@@ -1,0 +1,81 @@
+name: Compare
+
+# On a pull request: every dashboard, before and after the change.
+# Started by hand: every dashboard here against its own repository's main branch.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: apps
+        run: echo "apps=$(ls apps | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  compare:
+    name: ${{ matrix.app }}
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.list.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: new
+      - name: Get the version before the change
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: old
+      - name: Get the dashboard from its own repository
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git clone --depth 1 "https://github.com/PolicyEngine/$APP.git" own
+          mkdir -p old/apps
+          mv own/dashboard "old/apps/$APP"
+        env:
+          APP: ${{ matrix.app }}
+      - uses: oven-sh/setup-bun@v2
+      - name: Build the old version
+        id: old
+        run: |
+          if [ -d "old/apps/$APP" ]; then new/scripts/build.sh old "$APP"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+        env:
+          APP: ${{ matrix.app }}
+      - name: Build the new version
+        run: new/scripts/build.sh new "$APP"
+        env:
+          APP: ${{ matrix.app }}
+      - name: Compare the pages
+        if: steps.old.outputs.new != 'true'
+        run: |
+          cd new/scripts
+          bun install
+          bunx playwright install --with-deps chromium-headless-shell > /dev/null
+          node compare.mjs "../../old/apps/$APP" "../apps/$APP" ../../result
+        env:
+          APP: ${{ matrix.app }}
+          VISIBLE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'visible change') }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pictures-${{ matrix.app }}
+          path: result
+          retention-days: 14
+          if-no-files-found: ignore

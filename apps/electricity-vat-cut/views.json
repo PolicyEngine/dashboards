@@ -1,0 +1,4 @@
+{
+  "base": "/uk/electricity-vat-cut",
+  "views": ["", "?tab=baseline", "?tab=methodology"]
+}
