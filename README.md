@@ -31,6 +31,8 @@ The script copies `template/` to `apps/ctc-restoration` and updates `bun.lock`. 
 - `fixtures`, for a page that asks another host for results: `{ "/api/economy/compare": "fixtures/compare.json" }`. The check answers from these files and never calls the real host.
 - `publishedFrom`: only in the older copies, the repository that still publishes the page.
 
+After the merge, `node scripts/publish.mjs ctc-restoration` on `main` makes its Vercel project and checks that every page answers. From then on, Vercel publishes each merge that touches the dashboard. `--dry-run` shows what it would do.
+
 Before you push, `scripts/check-folder.mjs <name>` checks the settings and `scripts/check-scope.sh <name>` makes sure that only this dashboard changed.
 
 ## What a pull request has to pass
