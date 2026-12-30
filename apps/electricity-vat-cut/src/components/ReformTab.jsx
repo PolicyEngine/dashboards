@@ -10,11 +10,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { colors } from "../lib/colors";
+import { ChartLogo, SectionHeading, colors } from "@policyengine/dashboard-shell";
 import { formatBn, formatCurrency, formatGroup, formatMn, formatPct } from "../lib/formatters";
 import { getCost, getGovernmentClaims, getMeanGain, getReform } from "../lib/dataHelpers";
-import ChartLogo from "./ChartLogo";
-import SectionHeading from "./SectionHeading";
 
 const AXIS_STYLE = { fontSize: 12, fill: colors.gray[500] };
 

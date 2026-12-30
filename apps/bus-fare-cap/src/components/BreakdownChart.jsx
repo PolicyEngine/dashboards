@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { colors } from "../lib/colors";
+import { colors } from "@policyengine/dashboard-shell";
 import { formatMn } from "../lib/formatters";
 
 const DIMENSIONS = [

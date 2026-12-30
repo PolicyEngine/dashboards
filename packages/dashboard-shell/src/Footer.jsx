@@ -1,9 +1,7 @@
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+import logo from "./policyengine-white.svg";
 
-// PolicyEngine site footer, rendered by the dashboard itself. Multizone
-// rewrites proxy this app under policyengine.org/uk/young-worker-nics but do
-// not inject the parent site shell, so the footer links mirror the
-// policyengine.org site footer.
+// The policyengine.org footer, drawn by the dashboard for the same reason as
+// the header.
 const FOOTER_LINKS = [
   { label: "About us", href: "https://policyengine.org/uk/team" },
   { label: "Donate", href: "https://policyengine.org/uk/donate" },
@@ -15,7 +13,7 @@ const FOOTER_LINKS = [
   },
 ];
 
-export default function PolicyEngineFooter() {
+export default function Footer({ acknowledgement }) {
   return (
     <footer
       className="relative z-[1] w-full"
@@ -32,7 +30,7 @@ export default function PolicyEngineFooter() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`${BASE_PATH}/assets/logos/policyengine-white.svg`}
+            src={logo.src}
             alt="PolicyEngine"
             className="h-6 w-auto"
           />
@@ -51,7 +49,8 @@ export default function PolicyEngineFooter() {
             </a>
           ))}
         </nav>
-        <p className="m-0 text-[13px] text-white/70">
+        {acknowledgement}
+        <p className="m-0 text-[13px] text-white opacity-70">
           &copy; {new Date().getFullYear()} PolicyEngine
         </p>
       </div>

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { formatCurrency, formatPct } from "../lib/formatters";
-import SectionHeading from "./SectionHeading";
+import { SectionHeading } from "@policyengine/dashboard-shell";
 
 const METHOD_LABELS = {
   static: "Static cost",

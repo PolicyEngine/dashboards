@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { formatPct } from "../lib/formatters";
 import { getMethods } from "../lib/dataHelpers";
-import SectionHeading from "./SectionHeading";
+import { SectionHeading } from "@policyengine/dashboard-shell";
 
 const METHOD_LABELS = {
   gain_computation: "How the gain is computed",
