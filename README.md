@@ -41,7 +41,7 @@ For every dashboard, the check **Compare** builds the page before and after the 
 
 A new dashboard has nothing to compare with. The check then makes sure that every view opens without errors and isn't almost empty. A dashboard's own tests run too, if it has a `test` script.
 
-If a pull request is meant to change how a page looks or reads, give it the label `visible change`. For the dashboards that it touches, the check then lists the differences without failing. Errors and almost empty pages always fail. Removing or renaming a dashboard needs the label too.
+If a pull request is meant to change how a page looks or reads, give it the label `visible change`. For the dashboards that it touches, the check then lists the differences without failing. Errors and almost empty pages always fail. Removing or renaming a dashboard or one of its views needs the label too.
 
 ## Library versions
 

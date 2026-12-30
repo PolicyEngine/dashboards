@@ -81,8 +81,8 @@ jobs:
       - name: Does the label for a visible change apply to this dashboard?
         id: label
         run: |
-          # Only where the pull request touches the dashboard itself or a shared package
-          if [ "$LABEL" = true ] && ! { diff -rq "old/apps/$APP" "new/apps/$APP" && diff -rq old/packages new/packages; } > /dev/null 2>&1; then echo "applies=true" >> "$GITHUB_OUTPUT"; fi
+          # Only where the pull request touches the dashboard itself, a shared package or a library's version
+          if [ "$LABEL" = true ] && ! { diff -rq "old/apps/$APP" "new/apps/$APP" && diff -rq old/packages new/packages && cmp old/package.json new/package.json; } > /dev/null 2>&1; then echo "applies=true" >> "$GITHUB_OUTPUT"; fi
         env:
           APP: ${{ matrix.app }}
           LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'visible change') }}

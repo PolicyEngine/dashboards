@@ -14,8 +14,11 @@ const settings = (app) => JSON.parse(fs.readFileSync(path.join(app, "views.json"
 const { base, views: newViews } = settings(newApp);
 // Answers to a page's requests to other hosts: "fixtures": { "<part of the address>": "<file in the dashboard's folder>" }
 const fixturesOf = (app) => Object.entries(settings(app).fixtures ?? {}).map(([part, file]) => [part, fs.readFileSync(path.join(app, file), "utf8")]);
-// A view that the change takes off the list is still opened, so that it can't go missing unseen.
-const views = [...new Set([...(isNew ? [] : settings(oldApp).views), ...newViews])];
+const labelled = process.env.VISIBLE_CHANGE === "true";
+// A view that the change takes off the list is still opened, so that it can't go missing unseen. With the label it may go.
+const gone = isNew ? [] : settings(oldApp).views.filter((v) => !newViews.includes(v));
+const views = [...new Set([...(labelled ? [] : gone), ...newViews])];
+if (labelled && gone.length) console.log(`Views taken off the list: ${gone.join(", ")}`);
 if (!views.length) throw new Error("views.json names no views");
 const WIDTHS = [1280, 390];
 const FEWEST = 200; // characters; a page with less has probably failed to load
@@ -119,7 +122,7 @@ fs.writeFileSync(path.join(out, "result.json"), JSON.stringify(rows, null, 1));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${title}\n\n${table}\n`);
 console.log(`${title}\n${table}`);
 const faulty = bad.filter((r) => r.faults.length).length;
-const allowed = process.env.VISIBLE_CHANGE === "true" && !faulty;
+const allowed = labelled && !faulty;
 if (bad.length && allowed) console.log("The pull request is labelled as a visible change, so differences don't fail.");
 if (faulty) console.log("Errors and almost empty pages always fail, whatever the label.");
 process.exitCode = bad.length && !allowed ? 1 : 0;
