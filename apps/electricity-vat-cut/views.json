@@ -1,5 +1,10 @@
 {
   "publishedFrom": "PolicyEngine/electricity-vat-cut",
   "base": "/uk/electricity-vat-cut",
-  "views": ["", "?tab=baseline", "?tab=methodology"]
+  "views": ["", "?tab=baseline", "?tab=methodology"],
+  "shows": {
+    "": "Headline results (2026-27)",
+    "?tab=baseline": "The electricity spending base",
+    "?tab=methodology": "Computation methods"
+  }
 }

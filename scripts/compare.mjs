@@ -13,9 +13,10 @@ const [oldApp, newApp, out] = process.argv.slice(2).map((p) => path.resolve(p));
 const settings = (app) => JSON.parse(fs.readFileSync(path.join(app, "views.json"), "utf8"));
 const { base, views: newViews } = settings(newApp);
 // Answers to a page's requests to other hosts: "fixtures": [{ "method": "POST", "url": "/api/economy/compare", "status": 201, "file": "fixtures/start.json" }]
+// Add "contains": "<text>" to tell requests to one address apart by what they send.
 const fixturesOf = (app) => (settings(app).fixtures ?? []).map((f) => ({ method: "GET", status: 200, ...f, body: fs.readFileSync(path.join(app, f.file), "utf8") }));
 // What a view must show before it counts as loaded: "shows": { "?tab=states": "Change in poverty by state" }
-const shows = settings(newApp).shows ?? {};
+// Each side waits for its own text. Otherwise a slow dashboard would be pictured half loaded on one side only.
 const labelled = process.env.VISIBLE_CHANGE === "true";
 // A view may leave the list only with the label. Without it the check fails, because later changes to that view would go unseen.
 const gone = isNew ? [] : settings(oldApp).views.filter((v) => !newViews.includes(v));
@@ -33,6 +34,7 @@ const sides = [
 ].filter((s) => !isNew || s.name === "new");
 for (const s of sides) {
   s.fixtures = fixturesOf(s.dir);
+  s.shows = settings(s.dir).shows ?? {};
   s.server = spawn("bun", ["run", "start", "--port", String(s.port)], { cwd: s.dir, stdio: "ignore", detached: true });
 }
 const stop = () => sides.forEach((s) => { try { process.kill(-s.server.pid); } catch { /* already gone */ } });
@@ -63,7 +65,7 @@ const open = async (side, view, width) => {
   // gets them from its fixtures. Without one it would show an error message, so that is a fault too.
   await page.route((u) => u.hostname !== "localhost" && !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname), (r) => {
     const url = r.request().url();
-    const answer = side.fixtures.find((f) => f.method === r.request().method() && url.includes(f.url));
+    const answer = side.fixtures.find((f) => f.method === r.request().method() && url.includes(f.url) && (!f.contains || (r.request().postData() ?? "").includes(f.contains)));
     if (answer) return r.fulfill({ status: answer.status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: answer.body });
     if (["fetch", "xhr"].includes(r.request().resourceType()) && !/(^|\.)(google-analytics|googletagmanager|analytics\.google|vercel-insights|vercel-scripts)\.com$/.test(new URL(url).hostname)) errors.push(`no fixture for ${r.request().method()} ${url.split("?")[0]}`);
     return r.abort();
@@ -72,7 +74,7 @@ const open = async (side, view, width) => {
   page.on("response", (r) => r.url().includes("localhost") && r.status() >= 400 && errors.push(`${r.status()} ${new URL(r.url()).pathname}`));
   await page.goto(`http://localhost:${side.port}${base}${view}`, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready.then(() => 1));
-  const wanted = side.name === "new" ? shows[view] : undefined;
+  const wanted = side.shows[view];
   if (wanted) {
     const there = (text) => `${document.body.innerText}\n${[...document.querySelectorAll("svg text")].map((e) => e.textContent).join("\n")}`.includes(text);
     await page.waitForFunction(there, wanted, { timeout: 20000 }).catch(() => errors.push(`doesn't show "${wanted}"`));

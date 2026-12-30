@@ -36,7 +36,7 @@ if (typeof base !== "string" || !/^\/([a-z]{2}\/)?[a-z0-9]+(-[a-z0-9]+)*\/?$/.te
 if (!Array.isArray(views) || !views.length || views.some((v) => typeof v !== "string") || new Set(views).size !== views.length) problems.push('views.json: "views" must be a list with every view once, for example ["", "method/"]');
 if (!Array.isArray(fixtures)) problems.push('views.json: "fixtures" must be a list');
 else for (const f of fixtures) if (typeof f?.url !== "string" || !f.url || !fs.existsSync(path.join(dir, String(f.file)))) problems.push(`views.json: a fixture needs "url" and an existing "file": ${JSON.stringify(f)}`);
-if (usesKit && Array.isArray(views)) {
+if (Array.isArray(views)) {
   for (const view of views) if (typeof shows[view] !== "string" || shows[view].length < 4) problems.push(`views.json: "shows" needs a text for the view "${view}" that is there only once its results are`);
   if (new Set(Object.values(shows)).size !== Object.values(shows).length) problems.push('views.json: two views have the same text in "shows", so a page stuck on one of them would pass');
 }

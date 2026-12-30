@@ -29,7 +29,7 @@ The script copies `template/` to `apps/ctc-restoration` and updates `bun.lock`. 
 - `base`: the page's address on policyengine.org.
 - `views`: every page and tab, for example `["", "method/", "?tab=states"]`.
 - `shows`: for each view a text that is there only once its results are, such as a chart's title or a figure. The check waits for it, so an error message or the wrong tab fails.
-- `fixtures`, for a page that asks another host for results: `[{ "method": "POST", "url": "/api/economy/compare", "status": 201, "file": "fixtures/start.json" }]`. The check answers from these files and never calls the real host. `method` is GET and `status` 200 unless you say otherwise.
+- `fixtures`, for a page that asks another host for results: `[{ "method": "POST", "url": "/api/economy/compare", "status": 201, "file": "fixtures/start.json" }]`. Add `"contains"` with a text from the request's body where one address gets several different requests. The check answers from these files and never calls the real host. `method` is GET and `status` 200 unless you say otherwise.
 - `publishedFrom`: only in the older copies, the repository that still publishes the page.
 
 After the merge, `node scripts/publish.mjs ctc-restoration` on `main` makes its Vercel project and checks that every page answers. From then on, Vercel publishes each merge that touches the dashboard. `--dry-run` shows what it would do.

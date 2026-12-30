@@ -53,15 +53,16 @@ if (project) {
 }
 
 // The address of the gateway is built into the page, so a new one needs a new deployment
-const known = project && apiUrl ? vercel(`/v9/projects/${name}/env?decrypt=true`)?.envs?.find((e) => e.key === "NEXT_PUBLIC_API_URL" && e.target.includes("production"))?.value : null;
-const newApi = Boolean(apiUrl) && known !== apiUrl;
+const known = project && vercel(`/v9/projects/${name}/env?decrypt=true`)?.envs?.find((e) => e.key === "NEXT_PUBLIC_API_URL" && e.target.includes("production"));
+const newApi = Boolean(apiUrl) && known?.value !== apiUrl;
 if (newApi) {
   if (dryRun) console.log(`Would set NEXT_PUBLIC_API_URL to ${apiUrl}`);
   else vercel(`/v10/projects/${name}/env?upsert=true`, { key: "NEXT_PUBLIC_API_URL", value: apiUrl, type: "plain", target: ["production", "preview"] });
 }
 
-const find = () => vercel(`/v7/deployments?projectId=${project.id}&sha=${commit}&target=production&limit=1`)?.deployments?.[0];
-let deployment = project && !newApi ? find() : undefined;
+let deployment = project && !newApi ? vercel(`/v7/deployments?projectId=${project.id}&sha=${commit}&target=production&limit=1`)?.deployments?.[0] : undefined;
+// One from before the last change of the gateway still has the old address in it, for example when this script was cut off
+if (deployment && known && !(deployment.created > known.updatedAt)) deployment = undefined;
 if (!deployment || ["ERROR", "CANCELED"].includes(deployment.state ?? deployment.readyState)) {
   const wanted = { name, project: name, target: "production", gitSource: { type: "github", org: ORG, repo: REPO, ref: "main", sha: commit } };
   if (dryRun) { console.log("Would start the deployment:", JSON.stringify(wanted)); process.exit(0); }
@@ -69,13 +70,16 @@ if (!deployment || ["ERROR", "CANCELED"].includes(deployment.state ?? deployment
 }
 const id = deployment.uid ?? deployment.id;
 console.log(`Deployment ${id} of ${commit.slice(0, 8)}`);
-let state;
+let state, built;
 for (let i = 0; i < 75; i++) {
-  state = vercel(`/v13/deployments/${id}`)?.readyState;
+  const now = vercel(`/v13/deployments/${id}`);
+  state = now?.readyState;
+  built = now?.gitSource?.sha ?? now?.meta?.githubCommitSha;
   if (["READY", "ERROR", "CANCELED", "BLOCKED"].includes(state)) break;
   await wait(8);
 }
 if (state !== "READY") stop(`the deployment is ${state ?? "missing"} after 10 minutes at most. See https://vercel.com/${TEAM}/${name}`);
+if (built !== commit) stop(`${id} was built from ${built ?? "an unknown commit"}, not from ${commit}`);
 
 let live;
 for (let i = 0; i < 15; i++) {
@@ -104,7 +108,7 @@ if (problems.length) stop(`the page isn't complete:\n${problems.join("\n")}`);
 const zone = base.replace(/\/$/, "");
 const entry = (source, destination) => `  {\n    source: "${source}",\n    destination:\n      "${destination}",\n  },`;
 // The website takes the slash off an address, and this page's host puts it back. Without its own line, a subpage would go round in circles.
-const pages = views.filter((v) => v && !v.startsWith("?")).map((v) => v.split("?")[0].replace(/\/$/, ""));
+const pages = views.filter((v) => v && !v.startsWith("?")).map((v) => v.split(/[?#]/)[0].replace(/\/$/, ""));
 console.log(`
 LIVE: https://${host}${base}
 ${views.length} views and ${files.size} files answer. This doesn't show that the results are right: open the page and look.
