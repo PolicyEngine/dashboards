@@ -1,10 +1,8 @@
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+import logo from "./policyengine-white.svg";
 
-// PolicyEngine site header, rendered by the dashboard itself. Multizone
-// rewrites proxy this app under policyengine.org/uk/electricity-vat-cut but
-// do not inject the parent site shell, so — like the other published
-// dashboards — we render the header/nav here. Links point at the UK site so
-// the tool sits inside the PolicyEngine UK experience.
+// The policyengine.org header. The site serves the dashboards through a
+// rewrite and adds no header of its own, so each dashboard draws it. The links
+// go to the UK site.
 const NAV_LINKS = [
   { label: "Research", href: "https://policyengine.org/uk/research" },
   { label: "Model", href: "https://policyengine.org/uk/model" },
@@ -13,10 +11,10 @@ const NAV_LINKS = [
   { label: "Donate", href: "https://policyengine.org/uk/donate" },
 ];
 
-export default function PolicyEngineHeader() {
+export default function Header({ sticky }) {
   return (
     <nav
-      className="sticky top-0 z-50 w-full"
+      className={`${sticky ? "sticky top-0 z-50" : "relative z-[1]"} w-full`}
       style={{
         background:
           "linear-gradient(to right, var(--pe-color-primary-800, #234E52), var(--pe-color-primary-600, #2C7A7B))",
@@ -30,7 +28,7 @@ export default function PolicyEngineHeader() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`${BASE_PATH}/assets/logos/policyengine-white.svg`}
+            src={logo.src}
             alt="PolicyEngine"
             className="h-6 w-auto"
           />

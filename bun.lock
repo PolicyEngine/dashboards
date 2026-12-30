@@ -9,6 +9,7 @@
       "name": "bus-fare-cap-dashboard",
       "version": "0.1.0",
       "dependencies": {
+        "@policyengine/dashboard-shell": "workspace:*",
         "d3": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
@@ -27,6 +28,7 @@
       "name": "electricity-vat-cut-dashboard",
       "version": "0.1.0",
       "dependencies": {
+        "@policyengine/dashboard-shell": "workspace:*",
         "d3": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
@@ -45,6 +47,7 @@
       "name": "young-worker-nics-dashboard",
       "version": "0.1.0",
       "dependencies": {
+        "@policyengine/dashboard-shell": "workspace:*",
         "d3": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
@@ -57,6 +60,17 @@
         "next": "catalog:",
         "postcss": "catalog:",
         "tailwindcss": "catalog:",
+      },
+    },
+    "packages/dashboard-shell": {
+      "name": "@policyengine/dashboard-shell",
+      "version": "0.0.0",
+      "dependencies": {
+        "@policyengine/design-system": "catalog:",
+      },
+      "peerDependencies": {
+        "next": "*",
+        "react": "*",
       },
     },
   },
@@ -186,6 +200,8 @@
     "@nodelib/fs.stat": ["@nodelib/fs.stat@2.0.5", "", {}, "sha512-RkhPPp2zrqDAQA/2jNhnztcPAlv64XdhIp7a7454A5ovI7Bukxgt7MX7udwAu3zg1DcpPU0rz3VV1SeaqvY4+A=="],
 
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
+
+    "@policyengine/dashboard-shell": ["@policyengine/dashboard-shell@workspace:packages/dashboard-shell"],
 
     "@policyengine/design-system": ["@policyengine/design-system@0.3.0", "", { "peerDependencies": { "react": ">=18.0.0", "react-dom": ">=18.0.0" }, "optionalPeers": ["react", "react-dom"] }, "sha512-XgyXMr5SIEFRuqeCNTfmP42EorA3N/5+8Vfnu475l0rg7f0zIRMEjHjaiXPCPcWrH4NfRyRJfzIKYDg5TxQEgg=="],
 

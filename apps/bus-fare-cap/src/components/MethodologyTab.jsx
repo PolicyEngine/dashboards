@@ -1,6 +1,6 @@
 "use client";
 
-import SectionHeading from "./SectionHeading";
+import { SectionHeading } from "@policyengine/dashboard-shell";
 
 export default function MethodologyTab({ data }) {
   const src = data.sources || {};

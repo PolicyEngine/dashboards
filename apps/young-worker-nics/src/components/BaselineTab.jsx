@@ -2,7 +2,7 @@
 
 import { formatBn, formatCount, formatCurrency, formatPct } from "../lib/formatters";
 import { getBaseline, getNicsParameters } from "../lib/dataHelpers";
-import SectionHeading from "./SectionHeading";
+import { SectionHeading } from "@policyengine/dashboard-shell";
 
 export default function BaselineTab({ data }) {
   const baseline = getBaseline(data);

@@ -1,9 +1,5 @@
-import Script from "next/script";
-
-import PolicyEngineFooter from "../src/components/PolicyEngineFooter";
-import PolicyEngineHeader from "../src/components/PolicyEngineHeader";
-
-import "./globals.css";
+import { DashboardShell } from "@policyengine/dashboard-shell";
+import "@policyengine/dashboard-shell/globals.css";
 
 export const metadata = {
   title: "Employer NICs exemption for young workers (18-24) | PolicyEngine",
@@ -12,29 +8,11 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
+  // The copyright line is dark on dark here, as on the published page. Dropping
+  // yearClassName makes it light, as in the other dashboards.
   return (
-    <html lang="en">
-      <body>
-        <PolicyEngineHeader />
-        {children}
-        <PolicyEngineFooter />
-        {/* Google Analytics: policyengine.org's GA4 property; this app is served at
-            policyengine.org/uk/young-worker-nics through a rewrite, where the main site's GA does not reach. */}
-        {process.env.NODE_ENV === "production" && (
-          <>
-            <Script
-              src="https://www.googletagmanager.com/gtag/js?id=G-2YHG89FY0N"
-              strategy="afterInteractive"
-            />
-            <Script id="google-analytics" strategy="afterInteractive">
-              {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', 'G-2YHG89FY0N');`}
-            </Script>
-          </>
-        )}
-      </body>
-    </html>
+    <DashboardShell stickyHeader yearClassName="text-white/70">
+      {children}
+    </DashboardShell>
   );
 }

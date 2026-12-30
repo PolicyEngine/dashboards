@@ -1,8 +1,7 @@
 "use client";
 
-import { colors } from "../lib/colors";
+import { SectionHeading, colors } from "@policyengine/dashboard-shell";
 import BreakdownChart from "./BreakdownChart";
-import SectionHeading from "./SectionHeading";
 
 function Stat({ label, value, sub, compare, compareFmt }) {
   return (

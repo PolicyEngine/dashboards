@@ -22,6 +22,10 @@ If a pull request is meant to change how a page looks or reads, give it the labe
 
 The root `package.json` holds one version of each library in `catalog`, and `bun.lock` fixes the exact versions for all dashboards. To update a library, change it there, run `bun install`, and open one pull request.
 
+## Shared parts
+
+`packages/dashboard-shell` holds the header, footer, analytics tag, colours, base styles and the Next.js and Tailwind settings. A dashboard keeps its own text, charts and results. A change to the package reaches every dashboard, and the check shows what it does to each one.
+
 ## Working on a dashboard
 
 ```bash

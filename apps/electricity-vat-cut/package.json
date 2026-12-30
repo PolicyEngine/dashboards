@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@policyengine/dashboard-shell": "workspace:*",
     "d3": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
