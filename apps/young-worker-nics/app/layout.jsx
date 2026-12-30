@@ -8,5 +8,11 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <DashboardShell stickyHeader>{children}</DashboardShell>;
+  // The copyright line is dark on dark here, as on the published page. Dropping
+  // yearClassName makes it light, as in the other dashboards.
+  return (
+    <DashboardShell stickyHeader yearClassName="text-white/70">
+      {children}
+    </DashboardShell>
+  );
 }

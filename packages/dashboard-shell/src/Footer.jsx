@@ -13,7 +13,7 @@ const FOOTER_LINKS = [
   },
 ];
 
-export default function Footer({ acknowledgement }) {
+export default function Footer({ acknowledgement, yearClassName }) {
   return (
     <footer
       className="relative z-[1] w-full"
@@ -50,7 +50,7 @@ export default function Footer({ acknowledgement }) {
           ))}
         </nav>
         {acknowledgement}
-        <p className="m-0 text-[13px] text-white opacity-70">
+        <p className={`m-0 text-[13px] ${yearClassName}`}>
           &copy; {new Date().getFullYear()} PolicyEngine
         </p>
       </div>

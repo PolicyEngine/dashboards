@@ -1,4 +1,4 @@
-import { DashboardShell } from "@policyengine/dashboard-shell";
+import { DashboardShell, NuffieldAcknowledgement } from "@policyengine/dashboard-shell";
 import "@policyengine/dashboard-shell/globals.css";
 
 export const metadata = {
@@ -8,5 +8,9 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <DashboardShell stickyHeader>{children}</DashboardShell>;
+  return (
+    <DashboardShell stickyHeader acknowledgement={<NuffieldAcknowledgement />}>
+      {children}
+    </DashboardShell>
+  );
 }
