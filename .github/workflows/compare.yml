@@ -97,7 +97,10 @@ jobs:
         env:
           APP: ${{ matrix.app }}
       - name: Run the dashboard's own tests
-        run: cd "new/apps/$APP" && bun run --if-present test
+        run: |
+          cd "new/apps/$APP"
+          # Without a test script, "bun run test" would start the system's own program of that name
+          if jq -e '.scripts.test' package.json > /dev/null; then bun run test; else echo "It has none."; fi
         env:
           APP: ${{ matrix.app }}
       - name: Compare the pages, or open them if the dashboard is new
