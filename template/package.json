@@ -1,0 +1,36 @@
+{
+  "name": "__NAME__",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "bun ../../scripts/serve.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@policyengine/ui-kit": "catalog:kit",
+    "@tanstack/react-query": "catalog:kit",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-is": "catalog:",
+    "recharts": "catalog:kit"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "catalog:kit",
+    "@testing-library/dom": "catalog:kit",
+    "@testing-library/jest-dom": "catalog:kit",
+    "@testing-library/react": "catalog:kit",
+    "@types/node": "catalog:kit",
+    "@types/react": "catalog:kit",
+    "@types/react-dom": "catalog:kit",
+    "@vitejs/plugin-react": "catalog:kit",
+    "jsdom": "catalog:kit",
+    "postcss": "catalog:",
+    "tailwindcss": "catalog:kit",
+    "typescript": "catalog:kit",
+    "vitest": "catalog:kit"
+  }
+}

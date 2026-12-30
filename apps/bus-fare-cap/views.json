@@ -1,4 +1,10 @@
 {
+  "publishedFrom": "PolicyEngine/bus-fare-cap",
   "base": "/uk/bus-fare-cap",
-  "views": ["", "?tab=baseline", "?tab=methodology"]
+  "views": ["", "?tab=baseline", "?tab=methodology"],
+  "shows": {
+    "": "Announced policy — £2 bus fare cap",
+    "?tab=baseline": "Projected baseline — bus fares and population",
+    "?tab=methodology": "2 · Household microsimulation"
+  }
 }

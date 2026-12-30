@@ -1,4 +1,10 @@
 {
+  "publishedFrom": "PolicyEngine/young-worker-nics",
   "base": "/uk/young-worker-nics",
-  "views": ["", "?tab=baseline", "?tab=methodology"]
+  "views": ["", "?tab=baseline", "?tab=methodology"],
+  "shows": {
+    "": "Static fiscal cost",
+    "?tab=baseline": "The youth labour market",
+    "?tab=methodology": "Computation methods"
+  }
 }
