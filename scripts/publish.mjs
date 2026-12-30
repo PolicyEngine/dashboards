@@ -108,7 +108,7 @@ if (problems.length) stop(`the page isn't complete:\n${problems.join("\n")}`);
 const zone = base.replace(/\/$/, "");
 const entry = (source, destination) => `  {\n    source: "${source}",\n    destination:\n      "${destination}",\n  },`;
 // The website takes the slash off an address, and this page's host puts it back. Without its own line, a subpage would go round in circles.
-const pages = views.filter((v) => v && !v.startsWith("?")).map((v) => v.split(/[?#]/)[0].replace(/\/$/, ""));
+const pages = views.filter((v) => v && !v.startsWith("?")).map((v) => v.split(/[?#]/)[0].replace(/\/$/, "")).filter(Boolean);
 console.log(`
 LIVE: https://${host}${base}
 ${views.length} views and ${files.size} files answer. This doesn't show that the results are right: open the page and look.

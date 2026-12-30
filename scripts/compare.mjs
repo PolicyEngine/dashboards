@@ -101,7 +101,7 @@ try {
     const [a, b] = [await open(sides[0], view, width), await open(sides[1], view, width)];
     const problems = ["title", "description", "text", "chart", "links"].filter((k) => a[k] !== b[k]).map((k) => `${k} differs`);
     const faults = b.text.length < FEWEST ? [`only ${b.text.length} characters on the page`] : [];
-    const fresh = b.errors.filter((e) => !a.errors.includes(e));
+    const fresh = b.errors.filter((e) => !a.errors.includes(e) || e.startsWith("doesn't show")); // two pages stuck on "loading" look the same
     if (fresh.length) faults.push(`new errors: ${fresh.slice(0, 3).join("; ")}`);
     problems.push(...faults);
     const [x, y] = [PNG.sync.read(a.picture), PNG.sync.read(b.picture)];
